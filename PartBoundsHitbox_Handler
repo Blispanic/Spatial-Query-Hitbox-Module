@@ -1,0 +1,112 @@
+local PartBoundsHitbox = {}
+
+export type Hitbox_Data = 
+	{
+		Frame: CFrame,
+		Position: Vector3,
+		Size: Vector3,
+		Radius: number,
+		Params: OverlapParams,
+		Player: Player;
+	}
+
+local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+local Ignore = game.Workspace.Ignore
+
+PartBoundsHitbox.Spawn = function(Data: Hitbox_Data)
+	assert(typeof(Data.Frame) == "CFrame", "Not A CFrame")
+	assert(typeof(Data.Size) == "Vector3", "Not A Vector3")
+	assert(typeof(Data.Params) == "OverlapParams", "No Params")
+
+	local List = workspace:GetPartBoundsInBox(Data.Frame, Data.Size, Data.Params)
+	local Enemies = Filter_Characters(List, Data.Player)
+	local Success = #Enemies > 0
+
+	Visualize_Box(Data.Frame, Data.Size, 0.1, Success)
+
+	return Success, Enemies
+end
+
+PartBoundsHitbox.Radius = function(Data: Hitbox_Data)
+	assert(typeof(Data.Position) == "Vector3", "Not A Vector3")
+	assert(typeof(Data.Radius) == "number", "Not A number")
+	assert(typeof(Data.Params) == "OverlapParams", "No Params")
+
+	local List = workspace:GetPartBoundsInRadius(Data.Position, Data.Radius, Data.Params)
+	local Enemies = Filter_Characters(List, Data.Player)
+	local Success = #Enemies > 0
+	--Visualize_Radius(Data.Position, Data.Radius, 0.1, Success)
+
+	return Success, Enemies
+end
+
+function Filter_Characters(List: {BasePart}, Player): {Model}
+	assert(typeof(List) == "table", "Expected a table of BaseParts")
+	if not Player or not Player.Character then return {} end
+
+	if #List == 0 then return {} end
+
+	local Found = {}  -- Table to store valid models
+	local FoundSet = {}  -- Dictionary to avoid duplicates
+
+	for _, Part in List do
+		local Model = Part:FindFirstAncestorOfClass("Model")
+
+		if not Model or Model == Player.Character then continue end
+
+		local Humanoid = Model:FindFirstChild("Humanoid")
+		if not Humanoid then continue end
+
+		if Humanoid.Health <= 0 then continue end
+
+		if not FoundSet[Model] then
+			FoundSet[Model] = true
+			table.insert(Found, Model)
+		end
+	end
+
+	return Found
+end
+
+function Visualize_Box(Frame: CFrame, Size: Vector3, Lifetime: number, Hit: boolean)
+	assert(typeof(Frame) == "CFrame")
+	assert(typeof(Size) == "Vector3")
+	assert(typeof(Lifetime) == "number")
+
+	local White = Color3.new(1, 1, 1)
+	local Green = Color3.new(0, 1, 0)
+	local Adornment = Instance.new("BoxHandleAdornment")
+
+	Adornment.Color3 = Hit and Green or White
+	Adornment.Adornee = workspace.Terrain
+	Adornment.CFrame = Frame
+	Adornment.Size = Size
+	Adornment.Transparency = 1
+	Adornment.Parent = workspace.Terrain
+
+	Debris:AddItem(Adornment, Lifetime)
+
+end
+
+function Visualize_Radius(Position: Vector3, Radius: Number, Lifetime: number, Hit: boolean)
+	assert(typeof(Position) == "Vector3")
+	assert(typeof(Radius) == "number")
+	assert(typeof(Lifetime) == "number")
+
+	local White = Color3.new(1, 1, 1)
+	local Green = Color3.new(0, 1, 0)
+	local Adornment = Instance.new("CylinderHandleAdornment")
+
+	Adornment.Color3 = Hit and Green or White
+	Adornment.Adornee = workspace.Terrain
+	Adornment.CFrame = CFrame.new(Position) * CFrame.Angles(math.rad(90), math.rad(180), math.rad(90))
+	Adornment.Height = 0.1 -- Slight height so it's visible, or set it dynamically if needed
+	Adornment.Radius = Radius
+	Adornment.Transparency = 1
+	Adornment.Parent = workspace.Terrain
+
+	Debris:AddItem(Adornment, Lifetime)
+end
+
+return PartBoundsHitbox
